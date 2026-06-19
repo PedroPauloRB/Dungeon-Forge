@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>DungeonForge — Gerador de Dungeons com IA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@400;600&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --gold: #c9a84c;
+      --gold-light: #e8c96d;
+      --gold-dim: #7a6330;
+      --crimson: #8b1a1a;
+      --crimson-bright: #c0392b;
+      --dark: #0a0806;
+      --dark-2: #120f0a;
+      --dark-3: #1c1510;
+      --dark-4: #251d14;
+      --parchment: #e8dcc8;
+      --parchment-dim: #b8a88a;
+      --smoke: #4a3f30;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--dark);
+      color: var(--parchment);
+      font-family: 'IM Fell English', serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(ellipse at 20% 0%, rgba(139,26,26,0.15) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 100%, rgba(201,168,76,0.08) 0%, transparent 60%);
+    }
+
+    /* Noise overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.4;
+    }
+
+    /* HERO */
+    .hero {
+      position: relative;
+      text-align: center;
+      padding: 80px 20px 60px;
+      z-index: 1;
+    }
+
+    .hero::after {
+      content: '';
+      display: block;
+      width: 60%;
+      max-width: 600px;
+      height: 1px;
+      background: linear-gradient(to right, transparent, var(--gold), transparent);
+      margin: 40px auto 0;
+    }
+
+    .hero-rune {
+      font-size: 3rem;
+      margin-bottom: 16px;
+      filter: drop-shadow(0 0 20px rgba(201,168,76,0.6));
+      animation: pulse-glow 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse-glow {
+      0%, 100% { filter: drop-shadow(0 0 20px rgba(201,168,76,0.4)); }
+      50% { filter: drop-shadow(0 0 40px rgba(201,168,76,0.9)); }
+    }
+
+    .hero h1 {
+      font-family: 'Cinzel Decorative', cursive;
+      font-size: clamp(2.2rem, 6vw, 4.5rem);
+      font-weight: 900;
+      color: var(--gold-light);
+      text-shadow:
+        0 0 30px rgba(201,168,76,0.5),
+        0 2px 4px rgba(0,0,0,0.8);
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+    }
+
+    .hero h1 span {
+      color: var(--crimson-bright);
+      text-shadow: 0 0 30px rgba(192,57,43,0.6), 0 2px 4px rgba(0,0,0,0.8);
+    }
+
+    .hero p {
+      margin-top: 16px;
+      font-size: 1.15rem;
+      color: var(--parchment-dim);
+      font-style: italic;
+      max-width: 500px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* FORM */
+    .forge-container {
+      position: relative;
+      z-index: 1;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 0 20px 60px;
+    }
+
+    .forge-card {
+      background: linear-gradient(135deg, var(--dark-3) 0%, var(--dark-2) 100%);
+      border: 1px solid var(--gold-dim);
+      border-radius: 4px;
+      padding: 40px;
+      box-shadow:
+        0 0 0 1px rgba(201,168,76,0.1),
+        0 20px 60px rgba(0,0,0,0.8),
+        inset 0 1px 0 rgba(201,168,76,0.15);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .forge-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(to right, transparent, var(--gold), var(--crimson), var(--gold), transparent);
+    }
+
+    .corner {
+      position: absolute;
+      width: 20px; height: 20px;
+      border-color: var(--gold-dim);
+      border-style: solid;
+      opacity: 0.6;
+    }
+    .corner-tl { top: 8px; left: 8px; border-width: 1px 0 0 1px; }
+    .corner-tr { top: 8px; right: 8px; border-width: 1px 1px 0 0; }
+    .corner-bl { bottom: 8px; left: 8px; border-width: 0 0 1px 1px; }
+    .corner-br { bottom: 8px; right: 8px; border-width: 0 1px 1px 0; }
+
+    .field-group {
+      margin-bottom: 24px;
+    }
+
+    label {
+      display: block;
+      font-family: 'Cinzel', serif;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 10px;
+    }
+
+    input[type="text"], select {
+      width: 100%;
+      background: rgba(10,8,6,0.8);
+      border: 1px solid var(--smoke);
+      border-radius: 2px;
+      color: var(--parchment);
+      font-family: 'IM Fell English', serif;
+      font-size: 1rem;
+      padding: 14px 16px;
+      outline: none;
+      transition: border-color 0.3s, box-shadow 0.3s;
+      appearance: none;
+    }
+
+    input[type="text"]::placeholder { color: var(--smoke); font-style: italic; }
+
+    input[type="text"]:focus, select:focus {
+      border-color: var(--gold-dim);
+      box-shadow: 0 0 0 2px rgba(201,168,76,0.1), 0 0 15px rgba(201,168,76,0.05);
+    }
+
+    .fields-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 520px) { .fields-row { grid-template-columns: 1fr; } }
+
+    .forge-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 18px 24px;
+      background: linear-gradient(135deg, var(--crimson) 0%, #6b1414 100%);
+      border: 1px solid rgba(201,168,76,0.3);
+      border-radius: 2px;
+      color: var(--gold-light);
+      font-family: 'Cinzel', serif;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.3s;
+    }
+
+    .forge-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(201,168,76,0.15) 0%, transparent 100%);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .forge-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 30px rgba(139,26,26,0.5), 0 0 20px rgba(201,168,76,0.1);
+    }
+    .forge-btn:hover:not(:disabled)::before { opacity: 1; }
+    .forge-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* LOADING */
+    #loading {
+      display: none;
+      text-align: center;
+      padding: 60px 20px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .rune-spinner {
+      font-size: 3rem;
+      animation: spin 2s linear infinite;
+      display: block;
+      margin-bottom: 20px;
+    }
+
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    #loading p {
+      font-family: 'Cinzel', serif;
+      color: var(--gold-dim);
+      letter-spacing: 0.1em;
+      font-size: 0.9rem;
+    }
+
+    /* RESULT */
+    #result {
+      display: none;
+      position: relative;
+      z-index: 1;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 20px 80px;
+      animation: fadeInUp 0.6s ease;
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-header {
+      text-align: center;
+      margin-bottom: 40px;
+      padding: 40px 20px;
+      background: linear-gradient(135deg, var(--dark-3), var(--dark-2));
+      border: 1px solid var(--gold-dim);
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .result-header::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(to right, transparent, var(--gold), var(--crimson), var(--gold), transparent);
+    }
+
+    .result-header .system-badge {
+      display: inline-block;
+      background: rgba(139,26,26,0.3);
+      border: 1px solid rgba(201,168,76,0.3);
+      color: var(--gold);
+      font-family: 'Cinzel', serif;
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 4px 14px;
+      border-radius: 20px;
+      margin-bottom: 16px;
+    }
+
+    .result-header h2 {
+      font-family: 'Cinzel Decorative', cursive;
+      font-size: clamp(1.6rem, 4vw, 2.8rem);
+      color: var(--gold-light);
+      text-shadow: 0 0 20px rgba(201,168,76,0.3);
+      margin-bottom: 12px;
+    }
+
+    .result-header .sinopse {
+      font-style: italic;
+      color: var(--parchment-dim);
+      max-width: 600px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    .section-card {
+      background: linear-gradient(135deg, var(--dark-3) 0%, var(--dark-2) 100%);
+      border: 1px solid rgba(201,168,76,0.2);
+      border-radius: 4px;
+      padding: 32px;
+      margin-bottom: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .section-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: linear-gradient(to bottom, var(--gold), var(--crimson));
+    }
+
+    .section-title {
+      font-family: 'Cinzel', serif;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(to right, var(--gold-dim), transparent);
+    }
+
+    /* Missão */
+    .quest-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 600px) { .quest-grid { grid-template-columns: 1fr; } }
+
+    .quest-item {
+      background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(201,168,76,0.1);
+      border-radius: 2px;
+      padding: 16px;
+    }
+
+    .quest-item-label {
+      font-family: 'Cinzel', serif;
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--crimson-bright);
+      margin-bottom: 8px;
+    }
+
+    .quest-item p { color: var(--parchment); line-height: 1.6; font-size: 0.95rem; }
+
+    /* Mapa */
+    .map-header { margin-bottom: 20px; }
+    .map-name {
+      font-family: 'Cinzel', serif;
+      font-size: 1.2rem;
+      color: var(--gold-light);
+      margin-bottom: 8px;
+    }
+    .map-desc { color: var(--parchment-dim); font-style: italic; line-height: 1.7; }
+
+    .areas-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 600px) { .areas-grid { grid-template-columns: 1fr; } }
+
+    .area-card {
+      background: rgba(0,0,0,0.4);
+      border: 1px solid rgba(201,168,76,0.12);
+      border-radius: 2px;
+      padding: 16px;
+      position: relative;
+    }
+
+    .area-card:last-child {
+      border-color: rgba(192,57,43,0.3);
+      background: rgba(139,26,26,0.1);
+    }
+
+    .area-name {
+      font-family: 'Cinzel', serif;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+
+    .area-desc { font-size: 0.9rem; color: var(--parchment-dim); line-height: 1.5; margin-bottom: 10px; }
+
+    .area-perigo {
+      font-size: 0.8rem;
+      color: var(--crimson-bright);
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    /* Personagens */
+    .chars-list { display: flex; flex-direction: column; gap: 16px; }
+
+    .char-card {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 16px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(201,168,76,0.1);
+      border-radius: 2px;
+      padding: 16px;
+    }
+
+    .char-avatar {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--dark-4), var(--dark-3));
+      border: 1px solid var(--gold-dim);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem;
+      flex-shrink: 0;
+    }
+
+    .char-name {
+      font-family: 'Cinzel', serif;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--gold-light);
+      margin-bottom: 2px;
+    }
+
+    .char-class { font-size: 0.8rem; color: var(--gold-dim); margin-bottom: 8px; }
+    .char-desc { font-size: 0.9rem; color: var(--parchment-dim); line-height: 1.5; margin-bottom: 8px; }
+
+    .char-secret {
+      font-size: 0.8rem;
+      color: var(--crimson-bright);
+      font-style: italic;
+      display: flex; align-items: flex-start; gap: 6px;
+    }
+
+    /* Inimigos */
+    .enemy-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .enemy-card {
+      background: rgba(139,26,26,0.08);
+      border: 1px solid rgba(139,26,26,0.25);
+      border-radius: 2px;
+      padding: 16px;
+    }
+
+    .enemy-card.boss {
+      background: rgba(139,26,26,0.15);
+      border-color: rgba(192,57,43,0.5);
+      box-shadow: 0 0 20px rgba(139,26,26,0.2);
+    }
+
+    .enemy-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+      flex-wrap: wrap; gap: 8px;
+    }
+
+    .enemy-name {
+      font-family: 'Cinzel', serif;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--parchment);
+    }
+
+    .enemy-type-badge {
+      font-family: 'Cinzel', serif;
+      font-size: 0.6rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+
+    .badge-tropa { background: rgba(74,63,48,0.5); color: var(--parchment-dim); border: 1px solid var(--smoke); }
+    .badge-elite { background: rgba(139,26,26,0.3); color: #e07070; border: 1px solid rgba(192,57,43,0.4); }
+    .badge-boss { background: rgba(139,26,26,0.5); color: var(--gold-light); border: 1px solid var(--gold-dim); }
+
+    .enemy-desc { font-size: 0.9rem; color: var(--parchment-dim); line-height: 1.5; margin-bottom: 10px; }
+
+    .enemy-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
+
+    .stat-item { display: flex; flex-direction: column; gap: 2px; }
+    .stat-label { color: var(--gold-dim); font-family: 'Cinzel', serif; font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase; }
+    .stat-value { color: var(--parchment); }
+
+    /* Itens */
+    .items-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 600px) { .items-grid { grid-template-columns: 1fr; } }
+
+    .item-card {
+      background: rgba(0,0,0,0.3);
+      border-radius: 2px;
+      padding: 16px;
+      border: 1px solid;
+    }
+
+    .item-comum { border-color: rgba(74,63,48,0.4); }
+    .item-incomum { border-color: rgba(107,164,61,0.3); }
+    .item-raro { border-color: rgba(65,105,225,0.35); }
+    .item-lendario { border-color: rgba(201,168,76,0.4); background: rgba(201,168,76,0.04); }
+
+    .item-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
+
+    .item-name {
+      font-family: 'Cinzel', serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .item-comum .item-name { color: var(--parchment-dim); }
+    .item-incomum .item-name { color: #7dba50; }
+    .item-raro .item-name { color: #6495ed; }
+    .item-lendario .item-name { color: var(--gold-light); }
+
+    .item-raridade {
+      font-family: 'Cinzel', serif;
+      font-size: 0.6rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+
+    .item-comum .item-raridade { background: rgba(74,63,48,0.3); color: var(--smoke); }
+    .item-incomum .item-raridade { background: rgba(107,164,61,0.2); color: #7dba50; }
+    .item-raro .item-raridade { background: rgba(65,105,225,0.2); color: #6495ed; }
+    .item-lendario .item-raridade { background: rgba(201,168,76,0.2); color: var(--gold); }
+
+    .item-desc { font-size: 0.85rem; color: var(--parchment-dim); line-height: 1.5; margin-bottom: 8px; }
+    .item-valor { font-size: 0.78rem; color: var(--gold-dim); font-style: italic; }
+
+    /* Dicas */
+    .tips-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .tip-item {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      padding: 14px;
+      background: rgba(0,0,0,0.25);
+      border-radius: 2px;
+      border: 1px solid rgba(201,168,76,0.08);
+    }
+
+    .tip-number {
+      font-family: 'Cinzel', serif;
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--gold-dim);
+      background: rgba(201,168,76,0.1);
+      border: 1px solid var(--gold-dim);
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .tip-text { font-size: 0.92rem; color: var(--parchment-dim); line-height: 1.6; font-style: italic; }
+
+    /* New dungeon btn */
+    .new-dungeon-btn {
+      display: block;
+      width: fit-content;
+      margin: 32px auto 0;
+      padding: 14px 36px;
+      background: transparent;
+      border: 1px solid var(--gold-dim);
+      border-radius: 2px;
+      color: var(--gold);
+      font-family: 'Cinzel', serif;
+      font-size: 0.85rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .new-dungeon-btn:hover {
+      background: rgba(201,168,76,0.1);
+      border-color: var(--gold);
+      box-shadow: 0 0 20px rgba(201,168,76,0.1);
+    }
+
+    /* Error */
+    .error-msg {
+      background: rgba(139,26,26,0.2);
+      border: 1px solid rgba(192,57,43,0.4);
+      border-radius: 2px;
+      padding: 20px;
+      color: #e07070;
+      font-style: italic;
+      text-align: center;
+      margin: 20px 0;
+    }
+
+    /* Footer */
+    footer {
+      position: relative; z-index: 1;
+      text-align: center;
+      padding: 30px 20px;
+      border-top: 1px solid rgba(201,168,76,0.1);
+      color: var(--smoke);
+      font-size: 0.8rem;
+      font-style: italic;
+    }
+
+    select option { background: var(--dark-3); }
+  </style>
+</head>
+<body>
+
+  <header class="hero">
+    <div class="hero-rune">⚔️</div>
+    <h1>Dungeon<span>Forge</span></h1>
+    <p>Forje aventuras épicas com o poder da Inteligência Artificial</p>
+  </header>
+
+  <main>
+    <div class="forge-container" id="form-section">
+      <div class="forge-card">
+        <div class="corner corner-tl"></div>
+        <div class="corner corner-tr"></div>
+        <div class="corner corner-bl"></div>
+        <div class="corner corner-br"></div>
+
+        <div class="field-group">
+          <label for="theme">🗺️ Tema da Dungeon</label>
+          <input
+            type="text"
+            id="theme"
+            placeholder="Ex: cripta élfica amaldiçoada, nave alienígena abandonada, taverna assombrada..."
+          />
+        </div>
+
+        <div class="fields-row">
+          <div class="field-group">
+            <label for="system">📜 Sistema de RPG</label>
+            <select id="system">
+              <option value="D&D 5e">Dungeons & Dragons 5e</option>
+              <option value="Pathfinder 2e">Pathfinder 2e</option>
+              <option value="Call of Cthulhu">Call of Cthulhu</option>
+              <option value="Vampiro: A Máscara">Vampiro: A Máscara</option>
+              <option value="Tormenta20">Tormenta20</option>
+              <option value="Ordem Paranormal">Ordem Paranormal</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="difficulty">💀 Dificuldade</label>
+            <select id="difficulty">
+              <option value="Fácil">Fácil — Para iniciantes</option>
+              <option value="Médio" selected>Médio — Desafiador</option>
+              <option value="Difícil">Difícil — Brutal</option>
+              <option value="Lendário">Lendário — Quase impossível</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="forge-btn" id="forge-btn" onclick="forgeDungeon()">
+          ⚡ Forjar Dungeon
+        </button>
+      </div>
+    </div>
+
+    <div id="loading">
+      <span class="rune-spinner">🔮</span>
+      <p>Os anciões estão conjurando sua dungeon...</p>
+    </div>
+
+    <div id="result"></div>
+  </main>
+
+  <footer>
+    DungeonForge — Projeto de Hiperautomação &nbsp;|&nbsp; Powered by Claude AI
+  </footer>
+
+  <script>
+    async function forgeDungeon() {
+      const theme = document.getElementById('theme').value.trim();
+      const system = document.getElementById('system').value;
+      const difficulty = document.getElementById('difficulty').value;
+
+      if (!theme) {
+        document.getElementById('theme').focus();
+        return;
+      }
+
+      document.getElementById('form-section').style.display = 'none';
+      document.getElementById('loading').style.display = 'block';
+      document.getElementById('result').style.display = 'none';
+      document.getElementById('forge-btn').disabled = true;
+
+      try {
+        const res = await fetch('/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ theme, system, difficulty })
+        });
+        const data = await res.json();
+        document.getElementById('loading').style.display = 'none';
+
+        if (data.error) {
+          showError(data.error);
+          return;
+        }
+
+        renderDungeon(data);
+      } catch (err) {
+        document.getElementById('loading').style.display = 'none';
+        showError('Falha na conexão com o servidor. Tente novamente.');
+      }
+
+      document.getElementById('forge-btn').disabled = false;
+    }
+
+    function showError(msg) {
+      document.getElementById('form-section').style.display = 'block';
+      document.getElementById('result').innerHTML = `<div class="error-msg">⚠️ ${msg}</div>`;
+      document.getElementById('result').style.display = 'block';
+    }
+
+    function charEmoji(tipo) {
+      return tipo === 'aliado' ? '🧙' : '🎭';
+    }
+
+    function itemClass(raridade) {
+      const r = (raridade || '').toLowerCase();
+      if (r.includes('lend')) return 'item-lendario';
+      if (r.includes('raro') || r.includes('rare')) return 'item-raro';
+      if (r.includes('incomum') || r.includes('uncommon')) return 'item-incomum';
+      return 'item-comum';
+    }
+
+    function renderDungeon(d) {
+      const result = document.getElementById('result');
+
+      const areasHTML = (d.mapa?.areas || []).map(a => `
+        <div class="area-card">
+          <div class="area-name">📍 ${a.nome}</div>
+          <div class="area-desc">${a.descricao}</div>
+          <div class="area-perigo">⚠️ <span>${a.perigo}</span></div>
+        </div>
+      `).join('');
+
+      const charsHTML = (d.personagens || []).map(c => `
+        <div class="char-card">
+          <div class="char-avatar">${charEmoji(c.tipo)}</div>
+          <div>
+            <div class="char-name">${c.nome}</div>
+            <div class="char-class">${c.raca_classe}</div>
+            <div class="char-desc">${c.descricao}</div>
+            <div class="char-secret">🔒 <span>${c.segredo}</span></div>
+          </div>
+        </div>
+      `).join('');
+
+      const enemiesHTML = (d.inimigos || []).map(e => `
+        <div class="enemy-card ${e.tipo === 'boss' ? 'boss' : ''}">
+          <div class="enemy-header">
+            <div class="enemy-name">${e.tipo === 'boss' ? '💀' : e.tipo === 'elite' ? '⚔️' : '🗡️'} ${e.nome}</div>
+            <span class="enemy-type-badge badge-${e.tipo}">${e.tipo.toUpperCase()}</span>
+          </div>
+          <div class="enemy-desc">${e.descricao}</div>
+          <div class="enemy-stats">
+            <div class="stat-item">
+              <span class="stat-label">Habilidade</span>
+              <span class="stat-value">${e.habilidade_especial}</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Fraqueza</span>
+              <span class="stat-value">${e.fraqueza}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      const itemsHTML = (d.itens || []).map(i => `
+        <div class="item-card ${itemClass(i.raridade)}">
+          <div class="item-header">
+            <div class="item-name">${i.nome}</div>
+            <span class="item-raridade">${i.raridade}</span>
+          </div>
+          <div class="item-desc">${i.descricao}</div>
+          <div class="item-valor">💰 ${i.valor}</div>
+        </div>
+      `).join('');
+
+      const tipsHTML = (d.dicas_mestre || []).map((t, i) => `
+        <div class="tip-item">
+          <div class="tip-number">${i + 1}</div>
+          <div class="tip-text">${t}</div>
+        </div>
+      `).join('');
+
+      result.innerHTML = `
+        <div class="result-header">
+          <div class="system-badge">⚔️ ${d.system} &nbsp;·&nbsp; ${d.difficulty}</div>
+          <h2>${d.titulo}</h2>
+          <p class="sinopse">${d.sinopse}</p>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">📜 Missão Principal</div>
+          <div class="quest-grid">
+            <div class="quest-item">
+              <div class="quest-item-label">Objetivo</div>
+              <p>${d.missao?.objetivo_principal}</p>
+            </div>
+            <div class="quest-item">
+              <div class="quest-item-label">Gancho</div>
+              <p>${d.missao?.gancho}</p>
+            </div>
+            <div class="quest-item">
+              <div class="quest-item-label">Complicação</div>
+              <p>${d.missao?.complicacao}</p>
+            </div>
+            <div class="quest-item">
+              <div class="quest-item-label">Recompensa Narrativa</div>
+              <p>${d.missao?.recompensa_narrativa}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">🗺️ Mapa e Ambientes</div>
+          <div class="map-header">
+            <div class="map-name">${d.mapa?.nome_local}</div>
+            <div class="map-desc">${d.mapa?.descricao_geral}</div>
+          </div>
+          <div class="areas-grid">${areasHTML}</div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">🧙 Personagens</div>
+          <div class="chars-list">${charsHTML}</div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">💀 Inimigos</div>
+          <div class="enemy-list">${enemiesHTML}</div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">💎 Itens e Recompensas</div>
+          <div class="items-grid">${itemsHTML}</div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">📖 Dicas para o Mestre</div>
+          <div class="tips-list">${tipsHTML}</div>
+        </div>
+
+        <button class="new-dungeon-btn" onclick="resetForm()">⚡ Forjar Nova Dungeon</button>
+      `;
+
+      result.style.display = 'block';
+      result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function resetForm() {
+      document.getElementById('result').style.display = 'none';
+      document.getElementById('form-section').style.display = 'block';
+      document.getElementById('theme').value = '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.getElementById('theme').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') forgeDungeon();
+    });
+  </script>
+</body>
+</html>
