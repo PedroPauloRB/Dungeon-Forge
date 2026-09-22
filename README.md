@@ -1,67 +1,12 @@
 # ⚔️ DungeonForge — Gerador de Dungeons com IA
 
-Projeto de Hiperautomação que gera dungeons completas de RPG usando Inteligência Artificial.
+> Projeto de Hiperautomação — Faculdade Nova Roma
 
-## Como rodar localmente
-
-### 1. Clone o repositório
-```bash
-git clone https://github.com/seu-usuario/dungeonforge.git
-cd dungeonforge
-```
-
-### 2. Crie um ambiente virtual e instale as dependências
-```bash
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
-venv\Scripts\activate     # Windows
-
-pip install -r requirements.txt
-```
-
-### 3. Configure a chave da API
-Crie um arquivo `.env` na raiz do projeto:
-```
-ANTHROPIC_API_KEY=sua_chave_aqui
-```
-> Você pode obter sua chave em: https://console.anthropic.com
-
-### 4. Rode o servidor
-```bash
-python app.py
-```
-Acesse: http://localhost:5000
+DungeonForge é uma aplicação web que gera dungeons completas de RPG automaticamente usando Inteligência Artificial. O usuário informa apenas um tema e o sistema cuida do resto.
 
 ---
 
-## Como subir na Vercel
-
-### 1. Instale a CLI da Vercel
-```bash
-npm install -g vercel
-```
-
-### 2. Faça login
-```bash
-vercel login
-```
-
-### 3. Configure a variável de ambiente na Vercel
-No painel da Vercel (vercel.com), vá em:
-`Seu Projeto → Settings → Environment Variables`
-
-Adicione:
-- **Name:** `ANTHROPIC_API_KEY`
-- **Value:** sua chave da API Anthropic
-
-### 4. Faça o deploy
-```bash
-vercel --prod
-```
-
----
-
-## Sistemas de RPG suportados
+## 🎮 Sistemas de RPG suportados
 
 - ⚔️ Dungeons & Dragons 5e
 - 🗡️ Pathfinder 2e
@@ -70,18 +15,107 @@ vercel --prod
 - 🌪️ Tormenta20
 - 👁️ Ordem Paranormal
 
-## O que é gerado automaticamente
+---
 
-- 📜 Missão completa (objetivo, gancho, complicação, recompensa)
+## 🔧 O que é gerado automaticamente
+
+- 📜 Missão completa (objetivo, gancho, complicação e recompensa)
 - 🗺️ Mapa com 4 áreas detalhadas
 - 🧙 Personagens (aliados e neutros)
 - 💀 Inimigos (tropa, elite e boss)
 - 💎 Itens e recompensas (comum ao lendário)
 - 📖 Dicas para o Mestre
 
-## Tecnologias
+---
 
-- Python + Flask (backend e servidor web)
-- Claude API — Anthropic (IA generativa)
-- HTML/CSS/JS puro (frontend)
-- Vercel (deploy)
+## 🚀 Como rodar localmente
+
+### Pré-requisitos
+- Python 3.10+
+- Conta gratuita no [Groq](https://console.groq.com)
+
+### Passo a passo
+
+**1. Clone o repositório**
+```bash
+git clone https://github.com/seu-usuario/dungeonforge.git
+cd dungeonforge
+```
+
+**2. Crie o ambiente virtual**
+```bash
+python -m venv venv
+venv\Scripts\activate  # Windows
+source venv/bin/activate  # Linux/Mac
+```
+
+**3. Instale as dependências**
+```bash
+pip install -r requirements.txt
+```
+
+**4. Configure a chave da API**
+
+Abra o arquivo `.env` e substitua pela sua chave do Groq:
+```
+GROQ_API_KEY=gsk_sua_chave_aqui
+```
+
+**5. Rode o servidor**
+```bash
+python app.py
+```
+
+Acesse: **http://localhost:5000**
+
+---
+
+## ☁️ Deploy na Vercel
+
+**1. Instale a CLI**
+```bash
+npm install -g vercel
+```
+
+**2. Adicione a chave da API**
+```bash
+vercel env add GROQ_API_KEY production
+```
+
+**3. Faça o deploy**
+```bash
+vercel --prod
+```
+
+---
+
+## 🏗️ Tecnologias
+
+| Tecnologia | Função |
+|---|---|
+| Python + Flask | Backend e servidor web |
+| Groq API (LLaMA 3.3) | IA generativa gratuita |
+| HTML / CSS / JS | Interface do usuário |
+| Vercel | Hospedagem |
+
+---
+
+## 📁 Estrutura do projeto
+
+```
+dungeonforge/
+├── app.py              # Servidor Flask
+├── generator.py        # Integração com a IA
+├── templates/
+│   └── index.html      # Interface web
+├── requirements.txt    # Dependências
+├── vercel.json         # Configuração de deploy
+├── .env                # Chave da API (não sobe pro Git)
+└── .gitignore
+```
+
+---
+
+## 👨‍💻 Autor
+
+Pedro Paulo Ramos de Barros — Ciência da Computação, Faculdade Nova Roma
